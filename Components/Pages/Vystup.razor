@@ -1,0 +1,276 @@
+﻿@page "/vystup/{NaWeb}"
+@rendermode InteractiveServer
+@using BlazorServerAplikace
+@inject RuntimeComponentCompiler Compiler
+@inject IJSRuntime JS
+
+@using BlazorServerAplikace.Data
+@using Microsoft.EntityFrameworkCore
+@inject IDbContextFactory<ApplicationDbContext> DbFactory
+
+@inject NavigationManager NavManager
+
+<!--
+<h3>Dynamická kompilace komponenty</h3>
+
+<div style="margin-bottom: 15px;">
+    <label><b>Zadejte kód Razor komponenty:</b></label><br />
+    <textarea @bind="razorKod" rows="8" style="width: 100%; font-family: monospace;"></textarea>
+</div>
+
+
+<hr />
+
+
+<h4>Výsledek kompilace:</h4>
+-->
+
+
+@if (chyba != null)
+{
+    <div class="alert alert-danger" style="white-space: pre-wrap;">
+        @chyba
+    </div>
+}
+
+@if (typKomponenty != null)
+{
+    <div class="p-3 border rounded bg-light" >
+        <!-- Zde se dynamicky vykreslí zkompilovaná komponenta -->
+        <DynamicComponent Type="typKomponenty" />
+    </div>
+}
+
+<!---->
+
+<!--------------------------------------------------------------------------------------------->
+
+
+@code
+{
+    // Výchozí šablona pro ukázku
+    //private string razorKod = "<h3>Ahoj ze světa dynamic Razoru!</h3>\n<p>Aktuální čas: @DateTime.Now.ToLongTimeString()</p>";
+
+    // 1. Zde získáte čistý kód zavoláním pomocné metody
+    //private string razorKod = VratZdrojak();
+
+    // 1. Definice parametru z URL. Blazor ho sem automaticky dosadí.
+    [Parameter]
+    public string NaWeb { get; set; } = string.Empty;
+
+    private static string readText = File.ReadAllText("wwwroot/nahrej.txt");
+    public string razorKod = readText;
+    //public string razorKod = "";
+
+/*
+      private static string readText = File.ReadAllText("wwwroot/nahrej.txt");
+      public string razorKod = readText;
+      //    public string razorKod = "nazdar tady razorKod";
+      public string naWeb = "web_2";
+*/
+
+    // 2. Pomocná metoda, ve které C# bez problému schroustá trojité uvozovky  @page "/"
+
+    private static string VratZdrojak()
+    {
+        return
+          """
+          @page "/"
+          """;
+
+    }
+
+    private Type? typKomponenty;
+    private string? chyba;
+
+    private List<Produkt> zaznamy = new();
+    private Produkt editovanyProdukt = new();
+    private string vyhledavanyText = string.Empty;
+
+    // Nastavení stránkování
+    private int AktualniStranka { get; set; } = 1;
+    private int VelikostStranky { get; set; } = 5;
+    
+
+//..........................................................................
+
+    protected override async Task OnInitializedAsync()
+    {
+        // 1. Nejprve načteme aktuální data z databáze
+        await NactitData();
+
+        // 2. Provedeme logiku, kterou jste měl původně v HTML
+        await ZpracovatAUpravitProdukty();
+    }
+
+    // 3. Logika zpracování zůstává stejná, protože pracuje nad již vyfiltrovanými 'zaznamy'
+    private async Task ZpracovatAUpravitProdukty()
+    {
+        using var context = await DbFactory.CreateDbContextAsync();
+        bool zmenaProvedena = false;
+
+        // Procházíme už pouze produkty, které metoda NactitData stáhla pro konkrétní web
+        foreach (var produkt in zaznamy)
+        {
+            //if (produkt.Razory != readText)
+            if (produkt.Razory != "cokolivabychodilo")
+            {
+                //produkt.Razory = readText;
+                context.Produkty.Update(produkt);
+                zmenaProvedena = true;
+                razorKod = produkt.Razory;
+            }
+        }
+
+        if (zmenaProvedena)
+        {
+            await context.SaveChangesAsync();
+            await NactitData();
+        }
+        
+    }
+
+    // 2. Úprava načítání dat – SQL dotaz na pozadí vyfiltruje pouze data pro daný web
+    private async Task NactitData()
+    {
+        using var context = await DbFactory.CreateDbContextAsync();
+        
+        // SQL: SELECT * FROM Produkty WHERE Weby = @NaWeb
+        zaznamy = await context.Produkty
+            .Where(p => p.Weby == NaWeb)
+            .ToListAsync();
+
+        foreach (var produkt in zaznamy)
+        {
+                     //Console.WriteLine($"produkt.Id = {produkt.Id} / produkt.Weby = {produkt.Weby} / produkt.Razory = {produkt.Razory}");
+                     razorKod = produkt.Razory;
+        }
+
+    }
+
+
+
+
+//........................................................................
+
+
+    // 1. KROK: Filtrování dat v paměti podle vyhledávání
+    private IEnumerable<Produkt> VyfiltrovaneZaznamy =>
+        string.IsNullOrWhiteSpace(vyhledavanyText)
+            ? (zaznamy ?? new List<Produkt>())
+            : zaznamy.Where(z => z.Razory.Contains(vyhledavanyText, StringComparison.OrdinalIgnoreCase));
+
+    // 2. KROK: Výpočet celkového počtu stránek
+    private int MaxStranek => (int)Math.Ceiling((double)VyfiltrovaneZaznamy.Count() / VelikostStranky);
+
+    // 3. KROK: Výřez dat pouze pro aktuální stránku (Skip a Take)
+    private IEnumerable<Produkt> ZaznamyProAktualniStranku =>
+        VyfiltrovaneZaznamy
+            .Skip((AktualniStranka - 1) * VelikostStranky)
+            .Take(VelikostStranky);
+
+
+    private void PredchoziStranka()
+    {
+        if (AktualniStranka > 1) AktualniStranka--;
+    }
+
+    private void DalsiStranka()
+    {
+        if (AktualniStranka < MaxStranek) AktualniStranka++;
+    }
+
+    private async Task UlozitZaznam()
+    {
+        if (string.IsNullOrWhiteSpace(editovanyProdukt.Razory)) return;
+
+        using var context = await DbFactory.CreateDbContextAsync();
+
+        if (editovanyProdukt.Id == 0)
+        {
+            // Přidání nového produktu
+            context.Produkty.Add(editovanyProdukt);
+        }
+        else
+        {
+            // Aktualizace stávajícího produktu
+            context.Produkty.Update(editovanyProdukt);
+        }
+
+        await context.SaveChangesAsync();
+        editovanyProdukt = new Produkt(); // Reset formuláře
+        await NactitData(); // Obnovení seznamu
+    }
+
+    private void UpravitZaznam(Produkt produkt)
+    {
+        // Vytvoříme kopii, abychom needitovali data přímo v tabulce před uložením
+        editovanyProdukt = new Produkt
+        {
+            Id = produkt.Id,
+            Weby = produkt.Weby,
+            Razory = produkt.Razory
+        };
+    }
+
+    private async Task SmazatZaznam(Produkt produkt)
+    {
+        using var context = await DbFactory.CreateDbContextAsync();
+        context.Produkty.Remove(produkt);
+        await context.SaveChangesAsync();
+        await NactitData();
+
+        // Korekce aktuální stránky, pokud by po smazání zůstala prázdná
+        if (AktualniStranka > MaxStranek && AktualniStranka > 1)
+        {
+            AktualniStranka = MaxStranek;
+        }
+    }
+
+    private void ZrusitEditaci()
+    {
+        editovanyProdukt = new Produkt();
+    }
+
+
+    // Tato metoda se spustí automaticky po každém vykreslení komponenty
+    protected override void OnAfterRender(bool firstRender)
+    {
+        // Podmínka firstRender zajistí, že se kompilace provede POUZE JEDNOU
+        // hned při prvním načtení stránky / přesměrování.
+        if (firstRender)
+        {
+            ZkompilovatAAktualizovat();
+            
+            // Protože měníme stav komponenty (typKomponenty) uvnitř OnAfterRender,
+            // musíme Blazoru říct, aby stránku znovu překreslil s novým výsledkem.
+            StateHasChanged();
+        }
+    }
+
+    private void ZkompilovatAAktualizovat()
+    {
+        
+        chyba = null;
+        typKomponenty = null;
+
+        try
+        {
+            // Název třídy musí odpovídat standardním pravidlům pro C# třídy
+            string nazevKomponenty = $"DynamickaKomponenta_{Guid.NewGuid():N}";
+            //Console.WriteLine($"DynamickaKomponenta_{Guid.NewGuid():N}");
+
+            // Volání vaší služby
+            typKomponenty = Compiler.CompileRazorComponent(razorKod, nazevKomponenty);
+        }
+        catch (Exception ex)
+        {
+            chyba = ex.Message;
+        }
+        
+    }
+
+
+
+}
+

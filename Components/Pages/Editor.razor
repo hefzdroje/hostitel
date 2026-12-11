@@ -1,0 +1,188 @@
+@page "/editor"
+@inject IWebHostEnvironment Environment
+@inject IJSRuntime JS
+@using Microsoft.AspNetCore.Components.Forms
+
+@using BlazorServerAplikace.Data
+@using Microsoft.EntityFrameworkCore
+@inject IDbContextFactory<ApplicationDbContext> DbFactory
+@inject NavigationManager Navigation    
+@*rendermode InteractiveServer*@
+
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/6.65.7/codemirror.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/6.65.7/mode/javascript/javascript.min.js"></script>
+
+
+<EditForm Model="Model1" OnSubmit="Submit1" FormName="Holodeck1">
+    <div>
+        <label>
+            <!-- idcomment předáme do CodeMirroru -->
+            <InputTextArea @bind-Value="Model1!.Id" id="idcomment" />
+        </label>
+    </div>
+    <div>
+        <button type="submit">Uložit do SQLite</button>
+    </div>
+</EditForm>
+
+<br>
+<br>
+<br>
+
+<EditForm Model="@myModel" OnValidSubmit="HandleSubmit" FormName="Holodeckjiny">
+    <button type="submit" class="btn btn-primary"> prohlédnout web </button>
+</EditForm>
+
+@code {
+    private MyModel myModel = new();
+
+    private void HandleSubmit()
+    {
+        // Zde zpracujete data v myModel.Text
+            readText = File.ReadAllText("wwwroot/kodrazor.txt");            
+            edId = readText.Substring(0, readText.IndexOf(":-:"));
+            readText = readText.Substring(readText.IndexOf(":-:")+3);
+            edWeby = readText.Substring(0, readText.IndexOf("§-§"));
+        
+        myModel.Text = "bude zobrazen web : "+edWeby;
+        //Console.WriteLine($"myModel.Text = {myModel.Text} ");
+
+            Navigation.NavigateTo("http://localhost:5295/vystup/"+edWeby, forceLoad: true);
+    }
+
+    public class MyModel
+    {
+        public string Text { get; set; } = "zatím tohle";
+    }
+}
+
+
+    <!---->
+    <!--<div>vybrán web: @aktuweb</div>-->
+<!--<button @onclick="ButtonClicked" value="Odeslat" style="position: absolute; top: 720px; left: 450px; " >
+    Provést
+</button>-->
+<!--<button class="btn btn-primary" @onclick="IncrementCount">Click me</button>-->
+
+
+@code {
+
+    List<TestObject> TestList = new List<TestObject>();
+    private List<Produkt> zaznamy = new();
+    private Produkt editovanyProdukt = new();
+
+
+
+    [SupplyParameterFromForm(FormName = "Holodeck1")]
+    public Holodeck? Model1 { get; set; }
+    public string? readText;
+    public string? edId;
+    public string? edWeby;
+    //public string aktuweb = "nevybrán";
+
+    
+    protected override void OnInitialized()
+    {
+        if (Model1 == null)
+        {
+            Model1 = new();
+            //Prvotní načtení, pokud ještě nemáme data z DB/souboru
+            readText = File.ReadAllText("wwwroot/kodrazor.txt");
+            Model1.Id = readText.Substring(readText.IndexOf("§-§")+3);
+        }
+
+    }
+
+    private async Task Submit1()
+    {
+        // KLÍČOVÝ KROK: Vyžádáme si aktuální text přímo z CodeMirror instance v prohlížeči
+        
+        if (Model1 != null)
+        {
+            // Zde provedete zápis do Vaší SQLite databáze
+            // Např.: 
+            // _dbContext.Holodecks.Update(Model1);
+            // await _dbContext.SaveChangesAsync();
+
+            readText = File.ReadAllText("wwwroot/kodrazor.txt");            
+            edId = readText.Substring(0, readText.IndexOf(":-:"));
+            readText = readText.Substring(readText.IndexOf(":-:")+3);
+            edWeby = readText.Substring(0, readText.IndexOf("§-§"));
+                  //Console.WriteLine($"edId = {edId} / edWeby = {edWeby} / Model1.Id = {Model1.Id}");
+                  //Console.WriteLine($".............edId = §{edId}§ / edWeby = §{edWeby}§");
+                  int.TryParse(edId, out int vysledek);
+                  //Console.WriteLine($".............vysledek = §{vysledek}§");
+
+                editovanyProdukt.Id = vysledek;
+                editovanyProdukt.Weby = edWeby;
+                editovanyProdukt.Razory = Model1.Id;
+
+                //aktuweb = edWeby;
+        if (string.IsNullOrWhiteSpace(editovanyProdukt.Razory)) return;
+
+        using var context = await DbFactory.CreateDbContextAsync();
+
+        if (editovanyProdukt.Id == 0)
+        {
+            // Přidání nového produktu
+        }
+        else
+        {
+            // Aktualizace stávajícího produktu
+            context.Produkty.Update(editovanyProdukt);
+        }
+
+        await context.SaveChangesAsync();
+        editovanyProdukt = new Produkt(); // Reset formuláře
+
+            //Console.WriteLine("+ + + + Úspěšně uloženo do SQLite: " + Model1.Id);
+
+        }
+    }
+
+    public class Holodeck
+    {
+        public string? Id { get; set; }
+    }
+
+
+    public class TestObject
+    {
+        public int Id { get; set; }
+        public string TextAreaValue { get; set; }
+    }
+
+}
+
+
+<script>
+    
+// Inicializace editoru (upraveno uložení do window.editorHtml)
+
+window.editorHtml = CodeMirror.fromTextArea(idcomment, {
+    styleActiveLine: true,
+    matchBrackets: true,
+    theme: "default",
+    lineNumbers: true,
+    lineWrapping: false,
+    viewportMargin: Infinity
+});
+
+
+/*
+editorHtml = CodeMirror.fromTextArea(idcomment, {
+    styleActiveLine: true,
+    matchBrackets: true,
+    theme: "default",
+    lineNumbers: true,
+    lineWrapping: false,
+    viewportMargin: Infinity
+*/
+window.editorHtml.setSize(null, 550);
+
+
+//editorHtml.setSize(null, 550);
+
+</script>
+

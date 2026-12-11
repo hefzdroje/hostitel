@@ -1,0 +1,224 @@
+﻿@page "/data-sprava"
+@using BlazorServerAplikace.Data
+@using Microsoft.EntityFrameworkCore
+@inject IDbContextFactory<ApplicationDbContext> DbFactory
+@rendermode InteractiveServer
+
+<PageTitle>Správa dat</PageTitle>
+
+<h1>Správa produktů v databázi</h1>
+
+<div class="mb-3">
+    <input type="text" class="form-control" placeholder="Vyhledat podle názvu..." @bind="vyhledavanyText" @bind:event="oninput" />
+</div>
+
+@if (zaznamy == null)
+{
+    <p><em>Načítám data z databáze...</em></p>
+}
+else
+{
+    <table class="table table-striped table-hover">
+        <thead>
+            <tr>
+<!-- -->            
+                <th>ID</th>
+                <th>Weby</th>
+                <th>Razory</th>
+                <th>Akce</th>
+
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var produkt in ZaznamyProAktualniStranku)
+            {
+                 //Console.WriteLine($"ZaznamyProAktualniStranku - - -{ZaznamyProAktualniStranku}");
+                 //Console.WriteLine($"produkt.Id - - -{produkt.Id} produkt.Nazev - - -{produkt.Nazev} produkt.Cena - - -{produkt.Cena}");
+                <tr>
+                    <td>@produkt.Id</td>
+                    <td>@produkt.Weby</td>                    
+                    <td>@produkt.Razory</td>
+                    <td>
+                        <!---->
+                        <button class="btn btn-sm btn-primary me-2" @onclick="() =>UpravitZaznam(produkt)">Upravit</button>
+                        <button class="btn btn-sm btn-danger" @onclick="() => SmazatZaznam(produkt)">Smazat</button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+
+    <!-- Stránkování -->
+    <div class="d-flex justify-content-between align-items-center">
+        <button class="btn btn-secondary" @onclick="PredchoziStranka" disabled="@(AktualniStranka == 1)">Předchozí</button>
+        <span>Stránka @AktualniStranka z @MaxStranek</span>
+        <button class="btn btn-secondary" @onclick="DalsiStranka" disabled="@(AktualniStranka == MaxStranek || MaxStranek == 0)">Další</button>
+    </div>
+
+    <!-- Formulář pro přidání / úpravu -->
+    <div class="card mt-4">
+        <div class="card-body">
+            <h5>@(editovanyProdukt.Id == 0 ? "Přidat nový produkt" : $"Upravit produkt (ID: {editovanyProdukt.Id})")</h5>
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label">Weby</label>
+                    <input type="text" class="form-control" @bind="editovanyProdukt.Weby" />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">Razory</label>
+                    <input type="text" class="form-control" @bind="editovanyProdukt.Razory" />
+                </div>
+                <div class="col-md-2 d-flex align-items-end">
+                    <button class="btn btn-success w-100 me-2" @onclick="UlozitZaznam">Uložit</button>
+                    @if (editovanyProdukt.Id != 0)
+                    {
+                        <button class="btn btn-secondary" @onclick="ZrusitEditaci">Zrušit</button>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+
+            @*foreach (var produkt in ZaznamyProAktualniStranku)
+            {
+
+                 if (produkt.Id == 2 && produkt.Razory == "myší record" )
+                {
+                 //Console.WriteLine($"ZaznamyProAktualniStranku - - -{ZaznamyProAktualniStranku}");
+                 produkt.Razory = "náhradička za dvojku";
+
+                 editovanyProdukt = new Produkt
+                 {
+//                 Id = produkt.Id,
+//                 Nazev = produkt.Nazev,
+//                 Cena = produkt.Cena
+                 Id = produkt.Id,
+                 Weby = produkt.Weby,
+                 Razory = produkt.Razory
+                 };
+
+                    UlozitZaznam();
+                 Console.WriteLine($"produkt.Id - - -{produkt.Id} produkt.Weby - - -{produkt.Weby} produkt.Razory - - -{produkt.Razory}");
+//                 Console.WriteLine($"produkt.Id - - -{produkt.Id} produkt.Nazev - - -{produkt.Nazev} produkt.Cena - - -{produkt.Cena}");
+                }
+
+            }*@
+
+
+
+@code {
+    private List<Produkt> zaznamy = new();
+    private Produkt editovanyProdukt = new();
+    private string vyhledavanyText = string.Empty;
+
+    // Nastavení stránkování
+    private int AktualniStranka { get; set; } = 1;
+    private int VelikostStranky { get; set; } = 5;
+
+
+    protected override async Task OnInitializedAsync()
+    {
+        await NactitData();
+    }
+
+    private async Task NactitData()
+    {
+        using var context = await DbFactory.CreateDbContextAsync();
+        zaznamy = await context.Produkty.ToListAsync();
+       // Console.WriteLine($"zaznamy[1] - - -{zaznamy[1]");
+    }
+
+    // 1. KROK: Filtrování dat v paměti podle vyhledávání
+    private IEnumerable<Produkt> VyfiltrovaneZaznamy =>
+        string.IsNullOrWhiteSpace(vyhledavanyText)
+            ? (zaznamy ?? new List<Produkt>())
+            : zaznamy.Where(z => z.Razory.Contains(vyhledavanyText, StringComparison.OrdinalIgnoreCase));
+
+    // 2. KROK: Výpočet celkového počtu stránek
+    private int MaxStranek => (int)Math.Ceiling((double)VyfiltrovaneZaznamy.Count() / VelikostStranky);
+
+    // 3. KROK: Výřez dat pouze pro aktuální stránku (Skip a Take)
+    private IEnumerable<Produkt> ZaznamyProAktualniStranku =>
+        VyfiltrovaneZaznamy
+            .Skip((AktualniStranka - 1) * VelikostStranky)
+            .Take(VelikostStranky);
+
+    private void PredchoziStranka()
+    {
+        if (AktualniStranka > 1) AktualniStranka--;
+    }
+
+    private void DalsiStranka()
+    {
+        if (AktualniStranka < MaxStranek) AktualniStranka++;
+    }
+
+    private async Task UlozitZaznam()
+    {
+        if (string.IsNullOrWhiteSpace(editovanyProdukt.Razory)) return;
+
+        using var context = await DbFactory.CreateDbContextAsync();
+
+        if (editovanyProdukt.Id == 0)
+        {
+            // Přidání nového produktu
+            context.Produkty.Add(editovanyProdukt);
+        }
+        else
+        {
+            // Aktualizace stávajícího produktu
+            context.Produkty.Update(editovanyProdukt);
+        }
+
+        await context.SaveChangesAsync();
+        editovanyProdukt = new Produkt(); // Reset formuláře
+        await NactitData(); // Obnovení seznamu
+    }
+
+    private void UpravitZaznam(Produkt produkt)
+    {
+        //Console.WriteLine($"editovany produkt - - -{produkt}");
+        // Vytvoříme kopii, abychom needitovali data přímo v tabulce před uložením
+        editovanyProdukt = new Produkt
+        {
+//            Id = produkt.Id,
+//            Nazev = produkt.Nazev,
+//            Cena = produkt.Cena
+            Id = produkt.Id,
+            Weby = produkt.Weby,
+            Razory = produkt.Razory
+        };
+        //Console.WriteLine($"editovanyProdukt - - -{editovanyProdukt}");
+    }
+
+    private async Task SmazatZaznam(Produkt produkt)
+    {
+        using var context = await DbFactory.CreateDbContextAsync();
+        context.Produkty.Remove(produkt);
+        await context.SaveChangesAsync();
+        await NactitData();
+
+        // Korekce aktuální stránky, pokud by po smazání zůstala prázdná
+        if (AktualniStranka > MaxStranek && AktualniStranka > 1)
+        {
+            AktualniStranka = MaxStranek;
+        }
+    }
+
+    private void ZrusitEditaci()
+    {
+        editovanyProdukt = new Produkt();
+    }
+
+/*
+    private void Record()
+    {
+     //   editovanyProdukt = new Produkt();
+    Console.WriteLine($"editovanyProdukt.Id - - -{editovanyProdukt.Id}");        
+    }
+*/
+
+
+}

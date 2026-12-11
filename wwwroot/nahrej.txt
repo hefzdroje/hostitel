@@ -1,0 +1,209 @@
+@page "/"
+
+<h3>Ahoj ze světa dynamic Razoru!</h3>\n<p>Aktuální čas: @DateTime.Now.ToLongTimeString()</p>
+
+<PageTitle>Home</PageTitle>
+
+<h1> začínáme nějakou animací </h1>
+
+<style> 
+textarea {
+  width: 100%;
+  height: 150px;
+  padding: 12px 20px;
+  box-sizing: border-box;
+  border: 2px solid #ccc;
+  border-radius: 4px;
+  background-color: #cccccc;
+  font-size: 16px;
+  resize: none;
+}
+</style>
+
+<!---->
+<!-- po zablokování tohoto kódu na App.razor půjde animace na Home.razor -->
+<!-- po zablokování tohoto kódu na App.razor půjde animace na Home.razor -->
+
+
+<canvas id="renderCanvas" background-color="#444444" style="border:20px solid #fff;"></canvas>
+
+<form style="position: absolute; top: 600px; left: 280px; " id="usrform">
+<textarea id="myTextarea" rows="4" cols="50" name="comment" >
+dejte slovo červený na 0 pozici textu a vyčkejte na levou obrátku frézy</textarea>
+</form>
+
+
+
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>BlazorBasic</title>
+
+    
+        <style>
+            html, body {
+                overflow: hidden;
+                width: 100%;
+                height: 100%;
+                margin: 0;
+                padding: 0;
+            }
+            #renderCanvas {
+                width: 650px;
+                height: 500px;
+                touch-action: none;
+            }
+            textarea {
+                width: 650px;
+                height: 100px;
+                padding: 12px 20px;
+                box-sizing: border-box;
+                border: 20px solid #fff;
+                border-radius: 4px;
+                background-color: #cccccc;
+                font-size: 16px;
+                resize: none;
+            }
+        </style>
+
+    <!--mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm-->
+    
+    <!---->
+
+<br>
+    
+    <script>
+        
+
+        let canvas = document.getElementById("renderCanvas");
+
+var createScene = function () {
+    var scene = new BABYLON.Scene(engine);
+    var camera = new BABYLON.ArcRotateCamera("Camera", 0, 0, 10, new BABYLON.Vector3(0, 0, 0), scene);
+    camera.setPosition(new BABYLON.Vector3(20, 200, 400));
+    camera.attachControl(canvas, true);
+
+    scene.clearColor = new BABYLON.Color3(0.7, 0.7, 0.7);
+
+    var light1 = new BABYLON.PointLight("omni", new BABYLON.Vector3(0, -20, 0), scene);
+    light1.state = "on";
+
+
+    var sphere = BABYLON.MeshBuilder.CreateSphere("sphere", { diameter: 3.5 }, scene);
+    var mat = new BABYLON.StandardMaterial("mat1", scene);
+    mat.emissiveColor = new BABYLON.Color3(0.9, 0.8, 0.0);
+    sphere.material = mat;
+    sphere.position.y = -2;
+
+    BABYLON.SceneLoader.ImportMesh("", "", "trion.stl", scene, function (newMeshes0) { 
+    var cyl0 = newMeshes0[0];
+    var mat0 = new BABYLON.StandardMaterial("mat10", scene);
+    mat0.emissiveColor = new BABYLON.Color3(0.0, 0.9, 0.73);
+    cyl0.material = mat0;
+    cyl0.position.x = 50;
+
+
+  BABYLON.SceneLoader.ImportMesh("", "", "freza.stl", scene, function (newMeshes)
+       { 
+       var cyl = newMeshes[0];
+       var mat = new BABYLON.StandardMaterial("mat1", scene);
+       mat.emissiveColor = new BABYLON.Color3(0.4, 0.4, 0.4);
+       cyl.material = mat;
+
+/*-------------------------------------ANIMACE----------------------------------------------------------------*/
+
+    var axisy0 = new BABYLON.Vector3(0, 6, 0);
+    var axisx0 = new BABYLON.Vector3(6, 0, 0);
+    var axisz0 = new BABYLON.Vector3(0, 0, 6);
+
+    var axisy = new BABYLON.Vector3(0, 6, 0);
+    var axisx = new BABYLON.Vector3(6, 0, 0);
+    var axisz = new BABYLON.Vector3(0, 0, 6);
+
+    cyl.rotate(axisy, Math.PI / 2, BABYLON.Space.LOCAL);
+
+
+        rever = 0.3;
+        var smer = 3;
+        cit = 0;
+        var angle = 0.03;
+        var mex = document.getElementById("myTextarea").value;
+        var predpage = "nic";
+        var nynipage = "dejte slovo červený na 0 pozici textu a vyčkejte na levou obrátku frézy";
+        scene.registerBeforeRender(function () {
+
+            nynipage = document.getElementById("myTextarea").value;
+
+            if (nynipage != predpage)
+                { 
+
+                 if ((nynipage.indexOf("červený") >= 0)&&(predpage.indexOf("jiný") == 0))
+                    { 
+                        location.reload();
+                    }
+                    predpage = nynipage;
+
+                }
+
+
+            cyl.rotate(axisy, angle * smer  );
+            
+            cit += rever;
+
+
+            if (cit <= 100)
+            { 
+                cyl.position.x = cit;
+
+                sphere.scaling.x = cit/15;
+                sphere.scaling.y = cit/15;
+                sphere.scaling.z = cit/15;
+            }
+
+            
+            if (cit > 100)
+                { 
+                        mex = document.getElementById("myTextarea").value;
+                        if (mex.indexOf("červený") == 0)
+                            { 
+                                mat0.emissiveColor = new BABYLON.Color3(0.95, 0.2, 0.4);
+                                cyl0.rotate(axisx0, -Math.PI / 2, BABYLON.Space.LOCAL);
+                                smer = -3; 
+                            }
+                            else
+                            { 
+                                mat0.emissiveColor = new BABYLON.Color3(0.0, 0.9, 0.73);
+                                cyl0.rotate(axisx0, Math.PI / 2, BABYLON.Space.LOCAL);
+                                smer = 3;
+                            }
+    
+                    rever = rever*-1;
+                }
+                if (cit < 0)
+                    { 
+                        rever = rever*-1;
+                    }
+
+        });
+    });
+  });
+    return scene;
+}
+
+
+        var engine = new BABYLON.Engine(canvas, true, { preserveDrawingBuffer: true, stencil: true });
+        var scene = createScene();
+
+
+        engine.runRenderLoop(function () {
+            if (scene) {
+                scene.render();
+            }
+        });
+
+        window.addEventListener("resize", function () {
+            engine.resize();
+        });
+
+    </script>
+    
+<!--mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm-->

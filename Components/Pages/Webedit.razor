@@ -1,0 +1,559 @@
+@*page "/webedit/{NaWeb}"*@
+@page "/webedit"
+@rendermode InteractiveServer
+@inject IWebHostEnvironment Environment
+@inject NavigationManager Navigation
+@inject NavigationManager NavManager
+@inject RuntimeComponentCompiler Compiler
+
+@using BlazorServerAplikace.Data
+@using Microsoft.EntityFrameworkCore
+@inject IDbContextFactory<ApplicationDbContext> DbFactory
+
+@inject IJSRuntime JS
+@using System.IO
+
+
+
+<!---->
+<!--https://stackoverflow.com/questions/59411946/how-to-get-textarea-values-in-razorblazor-component-if-textarea-is-generated-->
+
+<!---->
+<!--<h0>webedit na webu </h0>-->
+
+    <textarea style="font-size: 20px; color: #7777aa; background-color: #ffffcc; position: absolute; top: 100px; left:450px; " rows="14" cols="35">
+
+  nový web :=názevwebu
+
+  smaž web :=názevwebu
+
+  vybrat si web :=názevwebu
+  
+  smazat soubor :=názevsouboru.xxx
+
+  stáhnout tento web
+
+  editovat tento web
+
+    </textarea>
+
+
+@foreach (var test in TestList)
+{
+    <!--<div>Id: @test.Id</div>-->
+    <textarea @bind="test.TextAreaValue" rows="5" cols="40" style="position: absolute; top: 570px; left:450px; ">
+
+    </textarea>
+}
+
+
+<!--uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu-->
+<!--<h style="color:Black;background-color:PaleGoldenRod; position: absolute; top: 620px; left:300px;" >nahrání souboru na web </h>-->
+<!--<form style=" position: absolute; top: 660px; left:300px;" action="upload.php" method="post" enctype="multipart/form-data">
+  Vyberte soubor:
+  <input type="file" name="fileToUpload" id="fileToUpload">
+  <input type="submit" value="Nahrát" name="submit">
+</form>-->
+<!--uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu-->
+
+
+@* To show it's working: *@
+@foreach (var test in TestList)
+{
+    <!--<div>Id: @*test.Id*@</div>-->
+    <div>vybrán web: @aktuweb </div>
+
+///////////////////////////////////////////////////////
+
+
+@if ( test.TextAreaValue.Substring(0, 11) == "nový web :=" )        
+
+    {
+         myweb = test.TextAreaValue.Substring(11);
+         //Console.WriteLine(" ! ! ! ! ! myweb ="+ myweb);
+         novyweb = myweb;
+
+         string readText = File.ReadAllText("wwwroot/weby.txt");
+         //Console.WriteLine(" pozice = "+ readText.IndexOf(test.TextAreaValue.Substring(11)));
+
+           if ( readText.IndexOf(test.TextAreaValue.Substring(11)) > 0) 
+           {
+           test.TextAreaValue="tento web = "+novyweb+" již máme - vytvoř jiný ";
+           }
+           else
+           {
+           File.WriteAllText("wwwroot/weby.txt",readText + novyweb +":;" );
+
+           test.TextAreaValue="múj nový skvělý web = "+novyweb;
+           TvorbaWebu();
+           }          
+
+    }
+
+
+@if ( test.TextAreaValue.Substring(0, 11) == "smaž web :=" )        
+    {
+
+         string readText = File.ReadAllText("wwwroot/weby.txt");
+         //Console.WriteLine(" pozice = "+ readText.IndexOf(test.TextAreaValue.Substring(11)));
+
+         myweb = test.TextAreaValue.Substring(11);
+
+           if ( readText.IndexOf(test.TextAreaValue.Substring(11)) > 0) 
+           {
+           poc =  readText.Substring(0,readText.IndexOf(myweb));
+           kon =  readText.Substring(readText.IndexOf(myweb));
+           kon =  kon.Substring(kon.IndexOf(";")+1);
+           File.WriteAllText("wwwroot/weby.txt",poc + kon);
+
+           test.TextAreaValue="Váš web "+myweb+" je smazán";
+           aktuweb = "nevybrán";
+           ZrušeníWebu();
+
+           }
+           else
+           {
+
+           test.TextAreaValue="tento web "+myweb+" nemáme";
+           }          
+
+    }
+
+
+// if ( test.TextAreaValue.Substring(0, 16) == "přejít na web :=" )
+@if ( test.TextAreaValue.Substring(0, 16) == "vybrat si web :=" )
+    {
+         //Console.WriteLine(" jste na = "+ test.TextAreaValue.Substring(16));
+
+         string readText = File.ReadAllText("wwwroot/weby.txt");
+         //Console.WriteLine(" pozice = "+ readText.IndexOf(test.TextAreaValue.Substring(16)));
+
+         if ( readText.IndexOf(test.TextAreaValue.Substring(16)) > 0) 
+         {
+         
+
+          poc =  readText.Substring(0,readText.IndexOf(test.TextAreaValue.Substring(16)));
+          string webucet = readText.Substring(readText.IndexOf(test.TextAreaValue.Substring(16)));
+          aktuweb = webucet.Substring(0,webucet.IndexOf(";")+1);
+         }
+         else
+         {
+         aktuweb = "nemáme";
+         }          
+
+
+    }
+
+@if ( test.TextAreaValue.Substring(0, 16) == "smazat soubor :=" )        
+    {
+
+        if (aktuweb != "nevybrán" && aktuweb != "přejděte na web" && aktuweb != "nemáme")
+        {
+  
+                     string readText = File.ReadAllText("wwwroot/weby.txt");
+  
+                     poc =  readText.Substring(0,readText.IndexOf(aktuweb));
+                     string webucet = readText.Substring(readText.IndexOf(aktuweb));
+                     kon =  webucet.Substring(webucet.IndexOf(";")+1);
+                     webucet = webucet.Substring(0,webucet.IndexOf(";")+1);
+                     //Console.WriteLine(" poc = "+ poc + " kon = "+ kon + " webucet = "+ webucet);
+
+                        if ( webucet.IndexOf(test.TextAreaValue.Substring(16)) > 0)
+                        {
+                            //Console.WriteLine(" poc = "+ poc + " kon = "+ kon + " webucet = "+ webucet  + " soubor = "+ test.TextAreaValue.Substring(16) );
+                            string pocwebucet =  webucet.Substring(0,webucet.IndexOf(test.TextAreaValue.Substring(16)));
+                            string konwebucet =  webucet.Substring(webucet.IndexOf(test.TextAreaValue.Substring(16)));
+                            konwebucet =  webucet.Substring(webucet.IndexOf(test.TextAreaValue.Substring(16)));
+                            konwebucet =  konwebucet.Substring(konwebucet.IndexOf(",")+1);
+
+                                //smaže externí soubor pokud není sdílen s jiným webem
+                               File.Delete("wwwroot/" + test.TextAreaValue.Substring(16));
+                               //Console.WriteLine(" smazán soubor = "+ test.TextAreaValue.Substring(16));
+
+                            File.WriteAllText("wwwroot/weby.txt",poc + pocwebucet +  konwebucet + kon);
+                            aktuweb = pocwebucet +  konwebucet;
+                            //Console.WriteLine(" pocwebucet = "+ pocwebucet + " konwebucet = "+ konwebucet + " soubor = "+ test.TextAreaValue.Substring(16) );
+                            //Console.WriteLine(" weby = "+ poc + pocwebucet +  konwebucet + kon);
+                        }
+                        else
+                        {
+                            //Console.WriteLine(" nenašel soubor " + test.TextAreaValue.Substring(16) );
+                            test.TextAreaValue = "smazat soubor :=zadejte existující soubor"; 
+                        }
+
+        }
+        else
+        {
+        //Console.WriteLine(" nebude mazání souboru = " + test.TextAreaValue.Substring(16));
+        aktuweb = "přejděte na web";
+        }          
+
+
+    }
+
+//:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+
+@if ( test.TextAreaValue.Substring(0, 18) == "stáhnout tento web" )
+    {
+         //Console.WriteLine(" myweb = "+myweb);
+
+        if (aktuweb != "nevybrán" && aktuweb != "přejděte na web" && aktuweb != "nemáme")
+        {
+         StaženíWebu();
+         test.TextAreaValue = "web byl úspěšně stažen ";
+
+        }
+        else
+        {
+         test.TextAreaValue = "přejděte na svůj web";
+        }
+
+    }
+
+//:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+
+@if ( test.TextAreaValue.Substring(0, 18) == "editovat tento web" )
+    {
+
+        if (aktuweb != "nevybrán" && aktuweb != "přejděte na web" && aktuweb != "nemáme")
+        {
+         EditaceWebu();
+         test.TextAreaValue = "web byl úspěšně přihlášen ";
+
+        }
+        else
+        {
+         test.TextAreaValue = "přejděte na svůj web";
+        }
+    }
+
+}
+<br>
+
+@* Get The values on an event test *@
+<button @onclick="ButtonClicked" value="Odeslat" style="position: absolute; top: 720px; left: 450px; " >
+    Provést
+</button>
+@code {
+
+    List<TestObject> TestList = new List<TestObject>();
+    private List<Produkt> zaznamy = new();
+    private Produkt editovanyProdukt = new();
+    public int cit = 0;
+    public string novyweb = "";
+    public string myweb = "";
+    public string aktuweb = "nevybrán";
+    public string poc =  "";
+    public string kon =  "";
+
+
+    protected override void OnInitialized()
+    {
+
+
+        base.OnInitialized();
+        TestList.Add(new TestObject()
+        {
+            Id = 1,
+            TextAreaValue = "pole příkazů      " //18 znaků jinak blbne
+        });
+    }
+
+
+    public void ButtonClicked()
+    {
+        //TestList has the values of each textarea in it
+    }
+
+    public class TestObject
+    {
+        public int Id { get; set; }
+        public string TextAreaValue { get; set; }
+    }
+
+
+    private async Task ZrušeníWebu()
+    {
+        using var context = await DbFactory.CreateDbContextAsync();
+
+        zaznamy = await context.Produkty.ToListAsync(); //pro všechny záznamy
+
+        foreach (var produkt in zaznamy)
+        {
+
+            if (produkt.Weby == myweb)
+            {
+                //Console.WriteLine($"produkt.Id = {produkt.Id} / produkt.Weby = {produkt.Weby} / produkt.Razory = {produkt.Razory}");
+
+                //smazání záznamu
+                SmazatZaznam(produkt);
+            }
+        }
+
+    }
+
+
+    private async Task StaženíWebu()
+    {
+        using var context = await DbFactory.CreateDbContextAsync();
+
+        zaznamy = await context.Produkty.ToListAsync(); //pro všechny záznamy
+
+        foreach (var produkt in zaznamy)
+        {
+
+            if (produkt.Weby == aktuweb.Substring(0,aktuweb.IndexOf(":")))
+            {
+                //Console.WriteLine($"produkt.Id = {produkt.Id} / produkt.Weby = {produkt.Weby} / produkt.Razory = {produkt.Razory}");
+
+                  // 1. tvorba souboru ke stažení mimo adresář wwwroot , jeho lokace a kontrola přítomnosti
+                  File.WriteAllText("MujAdr/"+produkt.Weby+".razor",produkt.Razory);
+
+                  string slozkaMimoWwwroot = @"MujAdr"; 
+                  string plnaCesta = Path.Combine(slozkaMimoWwwroot, $"{produkt.Weby}.razor");
+
+                  if (!File.Exists(plnaCesta))
+                  {
+                  Console.WriteLine($"plnaCesta soubor neexistuje = {plnaCesta}");
+                  return;
+                  }
+                  else
+                  {
+                  Console.WriteLine($"plnaCesta = {plnaCesta}");
+                  }
+
+                 // 2. Otevření souboru a bezpečné předání do JS přes DotNetStreamReference
+                 using var fileStream = File.OpenRead(plnaCesta);
+                 using var streamRef = new DotNetStreamReference(stream: fileStream);
+
+                 // 3. Volání JS funkce
+                 await JS.InvokeVoidAsync("downloadFileFromStream", $"{produkt.Weby}.razor", streamRef);
+                 //Console.WriteLine(" čekám 5 sekund ");
+                 //Task.Delay(5000).Wait();
+                 File.Delete("MujAdr/" + produkt.Weby+".razor");
+
+            }
+        }
+
+    }
+
+//:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+    private async Task EditaceWebu()
+    {
+        using var context = await DbFactory.CreateDbContextAsync();
+
+        zaznamy = await context.Produkty.ToListAsync(); //pro všechny záznamy
+
+        foreach (var produkt in zaznamy)
+        {
+
+            if (produkt.Weby == aktuweb.Substring(0,aktuweb.IndexOf(":")))
+            {
+                //Console.WriteLine($"produkt.Id = {produkt.Id} / produkt.Weby = {produkt.Weby} / produkt.Razory = {produkt.Razory}");
+                File.WriteAllText("wwwroot/kodrazor.txt",produkt.Id+":-:"+produkt.Weby+"§-§"+produkt.Razory);
+                Navigation.NavigateTo("http://localhost:5295/Editor", forceLoad: true);
+            }
+        }
+
+    }
+
+//:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+
+
+    private async Task TvorbaWebu()
+    {
+
+                //tady je přidáni záznamu  
+                editovanyProdukt.Id = 0;
+                editovanyProdukt.Weby = novyweb;
+                editovanyProdukt.Razory = "přidaný web";
+                UlozitZaznam();
+
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await NactitData();
+    }
+
+    private async Task NactitData()
+    {
+        using var context = await DbFactory.CreateDbContextAsync();
+
+        zaznamy = await context.Produkty.ToListAsync(); //pro všechny záznamy
+        cit = 0; 
+        foreach (var produkt in zaznamy)
+        {
+        //Console.WriteLine($"produkt.Id --- = {produkt.Id} --- produkt.Weby = {produkt.Weby}");
+        cit = cit + 1;
+        }
+        //Console.WriteLine($"cit +++ = {cit}");
+
+    }
+
+private async Task UlozitZaznam()
+    {
+        if (string.IsNullOrWhiteSpace(editovanyProdukt.Razory)) return;
+
+        using var context = await DbFactory.CreateDbContextAsync();
+
+        if (editovanyProdukt.Id == 0)
+        {
+            // Přidání nového produktu
+            editovanyProdukt.Id = cit + 1;
+            context.Produkty.Add(editovanyProdukt);
+        }
+        else
+        {
+            // Aktualizace stávajícího produktu
+            context.Produkty.Update(editovanyProdukt);
+        }
+
+        await context.SaveChangesAsync();
+        editovanyProdukt = new Produkt(); // Reset formuláře
+        await NactitData(); // Obnovení seznamu
+    }
+
+    private void UpravitZaznam(Produkt produkt)
+    {
+        // Vytvoříme kopii, abychom needitovali data přímo v tabulce před uložením
+        editovanyProdukt = new Produkt
+        {
+            Id = produkt.Id,
+            Weby = produkt.Weby,
+            Razory = produkt.Razory
+        };
+    }
+
+    private async Task SmazatZaznam(Produkt produkt)
+    {
+        using var context = await DbFactory.CreateDbContextAsync();
+        context.Produkty.Remove(produkt);
+        await context.SaveChangesAsync();
+        await NactitData();
+
+    }
+
+
+}
+
+
+
+
+
+<form style=" position: absolute; top: 780px; left:450px;" >
+<h5>Nahrání souborů</h5>
+<InputFile OnChange="@LoadFiles" multiple />
+
+@if (isLoading)
+{
+    <p>Nahrávám...</p>
+}
+else if (loadedFiles.Count > 0)
+{
+    <h6>Vybrané soubory:</h6>
+    <ul>
+        @foreach (var file in loadedFiles)
+        {
+            <li>@file.Name - @file.Size B</li>
+        }
+    </ul>
+}
+
+</form>
+
+
+@code {
+    private List<IBrowserFile> loadedFiles = new();
+    private bool isLoading;
+    private int maxAllowedFiles = 3;
+
+    private async Task LoadFiles(InputFileChangeEventArgs e)
+    {
+        isLoading = true;
+        loadedFiles.Clear();
+
+        foreach (var file in e.GetMultipleFiles(maxAllowedFiles))
+        {
+            try
+            {
+                   if (aktuweb != "nevybrán" && aktuweb != "nemáme")
+                   {
+
+                   loadedFiles.Add(file);
+                
+                   // Cílová složka na serveru (např. složka wwwroot/uploads)
+                   var trustedFileName = Path.GetRandomFileName();
+                   var path = Path.Combine(Environment.ContentRootPath, "wwwroot", "", file.Name);
+
+                   // Otevření streamu a uložení souboru
+                   await using FileStream fs = new(path, FileMode.Create);
+                   await file.OpenReadStream().CopyToAsync(fs);
+
+                   string readText = File.ReadAllText("wwwroot/weby.txt");
+                   
+
+                     poc =  readText.Substring(0,readText.IndexOf(aktuweb));
+                     string webucet = readText.Substring(readText.IndexOf(aktuweb));
+                     kon =  webucet.Substring(webucet.IndexOf(";")+1);
+                     
+                     //Console.WriteLine(" poc = "+ poc + " kon = "+ kon + " webucet = "+ webucet);
+
+                        if ( webucet.IndexOf(file.Name) > 0) 
+                        {
+                        aktuweb = "soubor se nenahrál - již existuje , zvažte přejmenovat soubor ";
+                        }
+                        else
+                        {
+                        aktuweb = webucet.Substring(0,webucet.IndexOf(";")) + file.Name + ",;";                            
+                        File.WriteAllText("wwwroot/weby.txt",poc + webucet.Substring(0,webucet.IndexOf(";")) + file.Name + ",;" + kon);
+                        }          
+
+
+
+                   //Console.WriteLine($"obsah weby.txt {readText} na webu {aktuweb}");
+                   }
+                   else
+                   {
+                   aktuweb = "soubor se nenahrál - nejste na webu ";
+                   }          
+
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Chyba při nahrávání souboru {file.Name}: {ex.Message}");
+            }
+        }
+
+        isLoading = false;
+    }
+}
+
+
+<!---->
+
+<!--
+<p>Absolutní URL: @currentUrl</p>
+<p>Relativní cesta: @relativePath</p>
+<p>Base URI aplikace: @baseUri</p>
+
+<button @onclick="RefreshPage">Obnovit stránku</button>
+-->
+
+
+<script>
+window.downloadFileFromStream = async (fileName, contentStreamReference) => {
+  const arrayBuffer = await contentStreamReference.arrayBuffer();
+  const blob = new Blob([arrayBuffer]);
+  const url = URL.createObjectURL(blob);
+  
+  const anchorElement = document.createElement('a');
+  anchorElement.href = url;
+  anchorElement.download = fileName ?? '';
+  anchorElement.click();
+  
+  // Vyčištění paměti
+  anchorElement.remove();
+  URL.revokeObjectURL(url);
+}
+</script>
