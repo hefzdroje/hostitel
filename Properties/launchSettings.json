@@ -5,7 +5,7 @@
         "commandName": "Project",
         "dotnetRunMessages": true,
         "launchBrowser": true,
-        "applicationUrl": "http://localhost:5295",
+        "applicationUrl": "https://algohef-b8a4hecwakdte9dm.westus3-01.azurewebsites.net",
         "environmentVariables": {
           "ASPNETCORE_ENVIRONMENT": "Development"
         }
