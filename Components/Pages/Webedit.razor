@@ -351,7 +351,9 @@
             {
                 //Console.WriteLine($"produkt.Id = {produkt.Id} / produkt.Weby = {produkt.Weby} / produkt.Razory = {produkt.Razory}");
                 File.WriteAllText("wwwroot/kodrazor.txt",produkt.Id+":-:"+produkt.Weby+"§-§"+produkt.Razory);
-                Navigation.NavigateTo("http://localhost:5295/Editor", forceLoad: true);
+                //Navigation.NavigateTo("http://localhost:5295/Editor", forceLoad: true);
+                Navigation.NavigateTo("https://algohef-b8a4hecwakdte9dm.westus3-01.azurewebsites.net/Editor", forceLoad: true);
+                //algohef-b8a4hecwakdte9dm.westus3-01.azurewebsites.net
             }
         }
 
