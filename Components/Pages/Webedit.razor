@@ -292,7 +292,7 @@
 
     }
 
-
+/*
     private async Task StaženíWebu()
     {
         using var context = await DbFactory.CreateDbContextAsync();
@@ -336,6 +336,36 @@
         }
 
     }
+*/
+
+private async Task StaženíWebu()
+{
+    using var context = await DbFactory.CreateDbContextAsync();
+    zaznamy = await context.Produkty.ToListAsync();
+
+    // Bezpečnější získání názvu webu před dvojtečkou
+    var hledanyWeb = aktuweb.Contains(':') 
+        ? aktuweb.Substring(0, aktuweb.IndexOf(":")) 
+        : aktuweb;
+
+    foreach (var produkt in zaznamy)
+    {
+        if (produkt.Weby == hledanyWeb)
+        {
+            // 1. Převedení textu rovnou na bajty a MemoryStream (vše proběhne v RAM)
+            var bytes = System.Text.Encoding.UTF8.GetBytes(produkt.Razory ?? string.Empty);
+            using var memoryStream = new MemoryStream(bytes);
+            using var streamRef = new DotNetStreamReference(stream: memoryStream);
+
+            // 2. Odeslání do JS ke stažení
+            await JS.InvokeVoidAsync("downloadFileFromStream", $"{produkt.Weby}.razor", streamRef);
+            
+            // Pokud stahujete jen jeden konkrétní web, je dobré smyčku ukončit
+            break; 
+        }
+    }
+}
+
 
 //:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
     private async Task EditaceWebu()
